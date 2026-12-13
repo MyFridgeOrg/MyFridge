@@ -1,4 +1,4 @@
-package com.ai_image_processing.dto;
+package com.ai_image_processing.analysis;
 
 import java.util.List;
 

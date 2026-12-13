@@ -5,33 +5,116 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-ai_image_processing_py}
+      POSTGRES_DB: ${POSTGRES_DB:-myfridge}
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-  myfridge-rabbitmq:
-    image: rabbitmq:3.10-management
-    container_name: myfridge-postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      retries: 10
+
+  # Single-node Kafka (KRaft). Host apps use localhost:9092, containers use myfridge-kafka:29092.
+  myfridge-kafka:
+    image: apache/kafka:latest
+    container_name: myfridge-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://myfridge-kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@myfridge-kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      retries: 10
+
+  myfridge-seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: myfridge-seaweedfs
+    command: server -s3 -dir=/data
+    ports:
+      - "8334:8333"     # S3 API
+    volumes:
+      - seaweedfs_data:/data
+
+  # One-shot: waits for the S3 API, creates the snapshot bucket if missing, then exits.
+  myfridge-seaweedfs-init:
+    image: amazon/aws-cli:latest
+    container_name: myfridge-seaweedfs-init
+    environment:
+      AWS_ACCESS_KEY_ID: dev
+      AWS_SECRET_ACCESS_KEY: dev
+      AWS_DEFAULT_REGION: us-east-1
+      S3: http://myfridge-seaweedfs:8333
+      BUCKET: myfridge-snapshots
+    entrypoint:
+      - sh
+      - -c
+      - |
+        for i in $$(seq 1 30); do aws --endpoint-url $$S3 s3 ls >/dev/null 2>&1 && break; sleep 2; done
+        aws --endpoint-url $$S3 s3api head-bucket --bucket $$BUCKET 2>/dev/null \
+          || aws --endpoint-url $$S3 s3 mb s3://$$BUCKET
+    depends_on:
+      - myfridge-seaweedfs
+
+  # Local LLM with an OpenAI-compatible API (http://localhost:11434/v1).
+  # Note: Docker on macOS has no GPU access, so inference runs on CPU (slow).
+  myfridge-ollama:
+    image: ollama/ollama:latest
+    container_name: myfridge-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 10
+
+  # One-shot: downloads the vision model into the ollama volume, then exits.
+  myfridge-ollama-pull:
+    image: ollama/ollama:latest
+    container_name: myfridge-ollama-pull
+    environment:
+      OLLAMA_HOST: http://myfridge-ollama:11434
+    entrypoint: ["ollama", "pull", "${AI_MODEL:-qwen2.5vl:3b}"]
+    depends_on:
+      myfridge-ollama:
+        condition: service_healthy
+
   myfridge-ai-image-processing:
     image: ai-image-processing:0.0.1-SNAPSHOT
     container_name: myfridge-ai-image-processing
+    profiles: ["app"]   # not started by default; run the app from the IDE / bootRun instead
     ports:
       - "8080:8080"
-    env_file:
-      - ./services/ba_core/.env
     environment:
-      SPRING_RABBITMQ_HOST: ba-rabbitmq
-      SPRING_RABBITMQ_PORT: 5672
-      SPRING_RABBITMQ_USERNAME: user
-      SPRING_RABBITMQ_PASSWORD: pass
- #   depends_on:
-  #    ba-postgres:
-   #     condition: service_healthy
-   #   ba-rabbitmq:
-    #    condition: service_healthy
+      SPRING_DATASOURCE_URL: jdbc:postgresql://myfridge-postgres:5432/myfridge
+      KAFKA_BROKERS: myfridge-kafka:29092
+      S3_ENDPOINT: http://myfridge-seaweedfs:8333
+      AI_BASE_URL: http://myfridge-ollama:11434/v1
+    depends_on:
+      myfridge-postgres:
+        condition: service_healthy
+      myfridge-kafka:
+        condition: service_healthy
+      myfridge-seaweedfs-init:
+        condition: service_completed_successfully
+      myfridge-ollama-pull:
+        condition: service_completed_successfully
+
 volumes:
   postgres_data:
+  seaweedfs_data:
+  ollama_data:

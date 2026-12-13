@@ -1,4 +1,4 @@
-package com.ai_image_processing.models;
+package com.ai_image_processing.inventory.internal;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

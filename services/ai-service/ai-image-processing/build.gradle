@@ -20,26 +20,24 @@ repositories {
 
 dependencies {
 	implementation platform("org.springframework.ai:spring-ai-bom:2.0.0")
-	implementation platform('io.arconia:arconia-bom:0.28.0')
-	implementation platform('org.springframework.cloud:spring-cloud-dependencies:2025.0.0')
 	implementation platform('io.awspring.cloud:spring-cloud-aws-dependencies:4.0.0')
+	implementation platform('org.springframework.modulith:spring-modulith-bom:2.1.3')
 
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-	implementation 'org.springframework.ai:spring-ai-starter-model-bedrock-converse'
-	implementation 'org.springframework.ai:spring-ai-client-chat'
-	implementation 'org.springframework.cloud:spring-cloud-stream-binder-rabbit'
-	// implementation 'io.awspring.cloud:spring-cloud-aws-starter-s3'  // disabled while testing without S3
+	implementation 'org.springframework.ai:spring-ai-starter-model-openai'   // OpenAI-compatible API: Ollama, Mistral, OpenAI, vLLM, ...
+	implementation 'io.awspring.cloud:spring-cloud-aws-starter-s3'
+	implementation 'org.springframework.modulith:spring-modulith-starter-core'
+	implementation 'org.springframework.modulith:spring-modulith-starter-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-kafka'
 
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'org.postgresql:postgresql'
 	annotationProcessor 'org.projectlombok:lombok'
 
-	testAndDevelopmentOnly platform('io.arconia:arconia-bom:0.28.0')
-	testAndDevelopmentOnly 'io.arconia:arconia-dev-services-postgresql'
-	testAndDevelopmentOnly 'io.arconia:arconia-dev-services-rabbitmq'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'org.springframework.modulith:spring-modulith-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

@@ -109,10 +109,10 @@ testImplementation("org.springframework.cloud:spring-cloud-stream") {
 
 Add Spring Cloud BOM for version management.
 
-### 2. Create `ImageCapturedMessage`
+### 2. Create `SnapshotCapturedEvent`
 
 ```java
-// event/ImageCapturedMessage.java
+// event/SnapshotCapturedEvent.java
 public record ImageCapturedMessage(
     String bucket,
     String objectKey,

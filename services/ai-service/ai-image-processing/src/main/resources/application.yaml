@@ -5,44 +5,45 @@ spring:
   threads:
     virtual:
       enabled: true
+  datasource:
+    url: jdbc:postgresql://localhost:5433/myfridge
+    username: postgres
+    password: postgres
   jpa:
     hibernate:
       ddl-auto: update
   ai:
-    model:
-      chat: bedrock-converse
-    bedrock:
-      aws:
-        region: eu-central-1
-      converse:
-        chat:
-          model: eu.mistral.pixtral-large-2502-v1:0
+    openai:
+      base-url: ${AI_BASE_URL:http://localhost:11434/v1}   # must include /v1 (OpenAI SDK convention)
+      api-key: ${AI_API_KEY:ollama}
+      chat:
+        model: ${AI_MODEL:qwen2.5vl:3b}
   cloud:
-    function:
-      definition: handleImageCaptured
-    stream:
-      bindings:
-        handleImageCaptured-in-0:
-          destination: myfridge.events
-          group: ${spring.application.name}
-          content-type: application/json
-  rabbitmq:
-    host: localhost
-    port: 5672
-    username: user
-    password: password
-    connection-timeout: 5s
+    aws:
+      region:
+        static: ${S3_REGION:us-east-1}
+      credentials:
+        access-key: ${S3_ACCESS_KEY:dev}
+        secret-key: ${S3_SECRET_KEY:dev}
+      s3:
+        endpoint: ${S3_ENDPOINT:http://localhost:8334}
+        path-style-access-enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer:
+      group-id: ${spring.application.name}
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: record
+  modulith:
+    events:
+      republish-outstanding-events-on-restart: true
 
-  arconia:
-    dev:
-      services:
-        postgresql:
-          enabled: true
-          image: postgres:latest
-        rabbitmq:
-          enabled: true
-          image: rabbitmq:4-management
-
+myfridge:
+  storage:
+    bucket: myfridge-snapshots
+  kafka:
+    topic: ${KAFKA_TOPIC:myfridge.snapshot.taken}
 management:
   endpoint:
     health:

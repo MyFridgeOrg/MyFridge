@@ -1,7 +1,6 @@
-package com.ai_image_processing.mapper;
+package com.ai_image_processing.inventory.internal;
 
-import com.ai_image_processing.dto.FridgeItemDTO;
-import com.ai_image_processing.models.FridgeItemEntity;
+import com.ai_image_processing.analysis.FridgeItemDTO;
 
 public class FridgeItemMapper {
 
