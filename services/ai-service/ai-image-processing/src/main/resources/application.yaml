@@ -2,6 +2,8 @@ spring:
   application:
     name: ai-image-processing
     test-image: 'images/test-image.png'
+  config:
+    import: optional:file:.env[.properties]
   threads:
     virtual:
       enabled: true
@@ -12,12 +14,6 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-  ai:
-    openai:
-      base-url: ${AI_BASE_URL:http://localhost:11434/v1}   # must include /v1 (OpenAI SDK convention)
-      api-key: ${AI_API_KEY:ollama}
-      chat:
-        model: ${AI_MODEL:qwen2.5vl:3b}
   cloud:
     aws:
       region:
@@ -44,6 +40,12 @@ myfridge:
     bucket: myfridge-snapshots
   kafka:
     topic: ${KAFKA_TOPIC:myfridge.snapshot.taken}
+  corax:
+    base-url: ${CORAX_BASE_URL:https://api.dev.corax.app}
+    capability-id: ${CORAX_CAPABILITY_ID:5b5b035b-96ea-4c87-a55b-039391b3c443}
+    api-key: ${CORAX_API_KEY}
+    poll-interval: 1s
+    timeout: 60s
 management:
   endpoint:
     health:

@@ -1,30 +1,27 @@
 package com.ai_image_processing.analysis;
 
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.core.io.ByteArrayResource;
+import com.ai_image_processing.analysis.internal.CoraxClient;
 import org.springframework.stereotype.Component;
-import org.springframework.util.MimeTypeUtils;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class SnapshotAnalyzer {
 
-    private final ChatClient chatClient;
+    private final CoraxClient coraxClient;
+    private final JsonMapper jsonMapper;
 
-    public SnapshotAnalyzer(ChatClient.Builder chatClientBuilder) {
-        this.chatClient = chatClientBuilder.build();
+    public SnapshotAnalyzer(CoraxClient coraxClient, JsonMapper jsonMapper) {
+        this.coraxClient = coraxClient;
+        this.jsonMapper = jsonMapper;
     }
 
     public FridgeItemListDTO analyze(byte[] image, String contentType) {
-        try {
-            return chatClient.prompt()
-                    .user(userMessage -> userMessage
-                            .text("List all the food items in this image")
-                            .media(MimeTypeUtils.parseMimeType(contentType), new ByteArrayResource(image))
-                    )
-                    .call()
-                    .entity(FridgeItemListDTO.class);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to analyze snapshot", e);
+        JsonNode result = coraxClient.execute(image, contentType);
+        // Schema output arrives as a JSON object; text output as a string that may contain JSON.
+        if (result.isString()) {
+            return jsonMapper.readValue(result.asString(), FridgeItemListDTO.class);
         }
+        return jsonMapper.treeToValue(result, FridgeItemListDTO.class);
     }
 }

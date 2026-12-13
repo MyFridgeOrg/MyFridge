@@ -68,31 +68,6 @@ services:
     depends_on:
       - myfridge-seaweedfs
 
-  # Local LLM with an OpenAI-compatible API (http://localhost:11434/v1).
-  # Note: Docker on macOS has no GPU access, so inference runs on CPU (slow).
-  myfridge-ollama:
-    image: ollama/ollama:latest
-    container_name: myfridge-ollama
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 5s
-      retries: 10
-
-  # One-shot: downloads the vision model into the ollama volume, then exits.
-  myfridge-ollama-pull:
-    image: ollama/ollama:latest
-    container_name: myfridge-ollama-pull
-    environment:
-      OLLAMA_HOST: http://myfridge-ollama:11434
-    entrypoint: ["ollama", "pull", "${AI_MODEL:-qwen2.5vl:3b}"]
-    depends_on:
-      myfridge-ollama:
-        condition: service_healthy
-
   myfridge-ai-image-processing:
     image: ai-image-processing:0.0.1-SNAPSHOT
     container_name: myfridge-ai-image-processing
@@ -103,7 +78,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://myfridge-postgres:5432/myfridge
       KAFKA_BROKERS: myfridge-kafka:29092
       S3_ENDPOINT: http://myfridge-seaweedfs:8333
-      AI_BASE_URL: http://myfridge-ollama:11434/v1
+      CORAX_API_KEY: ${CORAX_API_KEY}
     depends_on:
       myfridge-postgres:
         condition: service_healthy
@@ -111,10 +86,7 @@ services:
         condition: service_healthy
       myfridge-seaweedfs-init:
         condition: service_completed_successfully
-      myfridge-ollama-pull:
-        condition: service_completed_successfully
 
 volumes:
   postgres_data:
   seaweedfs_data:
-  ollama_data:
